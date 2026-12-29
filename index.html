@@ -133,19 +133,31 @@
     <div id="photo-stage" class="photo-stage hidden">
       <img id="photo-bg" alt="Selected background photo" />
       <canvas id="three-canvas"></canvas>
+      <!-- Live frame preview overlay (pointer-events: none so touch/drag works underneath) -->
+      <img id="live-frame-overlay" class="live-frame-overlay" src="./frame.png" alt="" />
 
       <div id="photo-loader" class="photo-loader hidden">Loading…</div>
-      <p class="stage-hint" data-i18n="photoHint">Drag to move · Pinch to zoom · Slide to turn</p>
+      <div class="photo-top-pills">
+        <p id="angle-badge" class="stage-hint" data-i18n="photoHint">Drag character onto photo · Pinch to zoom</p>
+        <button id="btn-live-frame" class="frame-toggle-btn active" type="button" data-i18n="frameToggle">Frame: ON</button>
+      </div>
 
       <div class="photo-dock">
-        <!-- Y-Axis Rotation Slider (appears when a character is selected) -->
+        <!-- Y-Axis Turn + Photo Perspective Angle sliders (when a character is selected) -->
         <div id="rotate-bar" class="rotate-bar hidden">
-          <span class="rotate-label" data-i18n="turnLabel">Turn</span>
-          <input id="rot-y-slider" type="range" min="-180" max="180" value="0" aria-label="Turn character (Y rotation)" />
-          <span id="rot-y-val" class="rotate-val">0°</span>
+          <div class="slider-row">
+            <span class="rotate-label" data-i18n="turnLabel">Turn</span>
+            <input id="rot-y-slider" type="range" min="-180" max="180" value="0" aria-label="Turn character (Y rotation)" />
+            <span id="rot-y-val" class="rotate-val">0°</span>
+          </div>
+          <div class="slider-row">
+            <span class="rotate-label" data-i18n="tiltLabel">Angle</span>
+            <input id="tilt-x-slider" type="range" min="-15" max="40" value="8" aria-label="Match photo angle" />
+            <span id="tilt-x-val" class="rotate-val">8°</span>
+          </div>
         </div>
 
-        <div class="dock-strip" aria-label="Add 3D character to photo">
+        <div class="dock-strip" aria-label="Drag or tap 3D character onto photo">
           <button class="dock-card" type="button" data-add="kapo">
             <img src="./thumbs/kapo.png" alt="KaPo" />
             <span>KaPo</span>
@@ -178,6 +190,11 @@
           <button id="btn-save-photo" class="btn-pill btn-accent" type="button" data-i18n="saveBtn">Save</button>
         </div>
       </div>
+    </div>
+
+    <!-- Floating drag ghost when dragging a character from the dock onto the photo -->
+    <div id="drag-ghost" class="drag-ghost hidden" aria-hidden="true">
+      <img id="drag-ghost-img" src="" alt="" />
     </div>
   </main>
 

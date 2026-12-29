@@ -23,8 +23,11 @@ const I18N = {
     photoTitle: 'Add characters to a photo',
     photoSub: 'Choose an image from your phone.',
     choosePhoto: 'Choose Photo',
-    photoHint: 'Drag to move · Pinch to zoom · Slide to turn',
+    photoHint: 'Drag character onto photo · Pinch to zoom',
+    frameToggleOn: 'Frame: ON',
+    frameToggleOff: 'Frame: OFF',
     turnLabel: 'Turn',
+    tiltLabel: 'Angle',
     photoBtn: 'Photo',
     clearBtn: 'Clear',
     saveBtn: 'Save',
@@ -63,8 +66,11 @@ const I18N = {
     photoTitle: '把角色加到相片上',
     photoSub: '從手機選擇一張相片。',
     choosePhoto: '選擇相片',
-    photoHint: '拖拉移動 · 雙指縮放 · 滑桿轉動方向',
+    photoHint: '拖拉角色到相片上 · 雙指縮放',
+    frameToggleOn: '相框：開',
+    frameToggleOff: '相框：關',
     turnLabel: '轉動',
+    tiltLabel: '視角',
     photoBtn: '換相',
     clearBtn: '清除',
     saveBtn: '儲存',
@@ -115,12 +121,19 @@ const photoInput = document.getElementById('photo-input');
 const photoEmpty = document.getElementById('photo-empty');
 const photoStage = document.getElementById('photo-stage');
 const photoBg = document.getElementById('photo-bg');
+const liveFrameOverlay = document.getElementById('live-frame-overlay');
+const btnLiveFrame = document.getElementById('btn-live-frame');
+const angleBadge = document.getElementById('angle-badge');
 const photoLoader = document.getElementById('photo-loader');
 const threeCanvas = document.getElementById('three-canvas');
 
 const rotateBar = document.getElementById('rotate-bar');
 const rotYSlider = document.getElementById('rot-y-slider');
 const rotYVal = document.getElementById('rot-y-val');
+const tiltXSlider = document.getElementById('tilt-x-slider');
+const tiltXVal = document.getElementById('tilt-x-val');
+const dragGhost = document.getElementById('drag-ghost');
+const dragGhostImg = document.getElementById('drag-ghost-img');
 
 const btnChoosePhoto = document.getElementById('btn-choose-photo');
 const btnChangePhoto = document.getElementById('btn-change-photo');
@@ -154,6 +167,7 @@ function applyLanguage(lang) {
   langOpts.forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.setLang === lang);
   });
+  updateFrameToggleLabel();
 }
 
 btnLang.addEventListener('click', () => applyLanguage(currentLang === 'en' ? 'zh' : 'en'));
@@ -221,6 +235,80 @@ let shadowTexture = null;
 const modelCache = new Map();
 const placed = new Map();
 let selectedKey = null;
+let liveFrameOn = true;
+let cameraPitchDeg = 8; // auto-detected from uploaded photo + user adjustable!
+
+function updateFrameToggleLabel() {
+  const dict = I18N[currentLang] || I18N.en;
+  btnLiveFrame.textContent = liveFrameOn ? dict.frameToggleOn : dict.frameToggleOff;
+  btnLiveFrame.classList.toggle('active', liveFrameOn);
+  liveFrameOverlay.classList.toggle('off', !liveFrameOn);
+}
+
+btnLiveFrame.addEventListener('click', () => {
+  liveFrameOn = !liveFrameOn;
+  updateFrameToggleLabel();
+});
+
+function applyCameraPerspective(deg) {
+  cameraPitchDeg = Math.max(-15, Math.min(40, deg));
+  tiltXSlider.value = String(Math.round(cameraPitchDeg));
+  tiltXVal.textContent = `${Math.round(cameraPitchDeg)}°`;
+  if (!camera) return;
+  const rad = (cameraPitchDeg * Math.PI) / 180;
+  const dist = 5.2;
+  camera.position.set(0, Math.sin(rad) * dist + 0.15, Math.cos(rad) * dist);
+  camera.lookAt(0, 0.1, 0);
+}
+
+tiltXSlider.addEventListener('input', () => {
+  applyCameraPerspective(Number(tiltXSlider.value));
+});
+
+// Lightweight automatic photo angle & horizon estimator
+function detectPhotoAngle(imgEl) {
+  try {
+    const w = 96;
+    const h = 96;
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    const ctx = c.getContext('2d');
+    ctx.drawImage(imgEl, 0, 0, w, h);
+    const data = ctx.getImageData(0, 0, w, h).data;
+
+    // Compare horizontal edge energy in upper vs lower half to estimate camera pitch
+    let upperEdges = 0;
+    let lowerEdges = 0;
+    for (let y = 2; y < h - 2; y++) {
+      let rowDiff = 0;
+      for (let x = 2; x < w - 2; x++) {
+        const i = (y * w + x) * 4;
+        const j = ((y + 1) * w + x) * 4;
+        const g1 = (data[i] + data[i + 1] + data[i + 2]) / 3;
+        const g2 = (data[j] + data[j + 1] + data[j + 2]) / 3;
+        rowDiff += Math.abs(g1 - g2);
+      }
+      if (y < h * 0.45) upperEdges += rowDiff;
+      else lowerEdges += rowDiff;
+    }
+
+    const ratio = lowerEdges / Math.max(1, upperEdges + lowerEdges);
+    // More detail in lower half usually means looking down at a desk/chair/floor (~16-24 deg);
+    // balanced/upper detail means looking straight ahead at a building (~4-10 deg)
+    const estimatedDeg = Math.round(Math.max(4, Math.min(26, (ratio - 0.35) * 65)));
+    applyCameraPerspective(estimatedDeg);
+
+    const isPortrait = imgEl.naturalHeight >= imgEl.naturalWidth;
+    if (currentLang === 'zh') {
+      angleBadge.textContent = `已偵測${isPortrait ? '直向' : '橫向'}相片 · 視角 ${estimatedDeg}°`;
+    } else {
+      angleBadge.textContent = `Auto angle: ${estimatedDeg}° (${isPortrait ? 'Portrait' : 'Landscape'})`;
+    }
+  } catch (err) {
+    applyCameraPerspective(8);
+  }
+}
 
 // Both Original and Framed photo outputs
 let origDataUrl = null;
@@ -286,6 +374,8 @@ async function initThree() {
   const keyLight = new THREE.DirectionalLight(0xffffff, 1.15);
   keyLight.position.set(3, 5, 6);
   scene.add(keyLight);
+
+  applyCameraPerspective(cameraPitchDeg);
 
   shadowTexture = createShadowTex();
   resizeThree();
@@ -400,13 +490,33 @@ rotYSlider.addEventListener('input', () => {
   applyTransform(entry);
 });
 
-async function addCharacterToPhoto(key) {
+function screenToWorld(clientX, clientY) {
+  const rect = threeCanvas.getBoundingClientRect();
+  const ndcX = ((clientX - rect.left) / rect.width) * 2 - 1;
+  const ndcY = -((clientY - rect.top) / rect.height) * 2 + 1;
+  const dist = camera.position.distanceTo(new THREE.Vector3(0, 0.1, 0));
+  const vFov = (camera.fov * Math.PI) / 180;
+  const visH = 2 * Math.tan(vFov / 2) * dist;
+  const visW = visH * camera.aspect;
+  return {
+    x: Math.max(-2.5, Math.min(2.5, ndcX * (visW / 2))),
+    y: Math.max(-2.3, Math.min(1.6, ndcY * (visH / 2) - 0.55)),
+  };
+}
+
+async function addCharacterToPhoto(key, customX = null, customY = null) {
   const char = CHARACTERS[key];
   if (!char) return;
   const ok = await initThree();
   if (!ok) return;
 
   if (placed.has(key)) {
+    const entry = placed.get(key);
+    if (customX !== null && customY !== null) {
+      entry.x = customX;
+      entry.y = customY;
+      applyTransform(entry);
+    }
     selectedKey = key;
     updateSelection();
     return;
@@ -436,7 +546,9 @@ async function addCharacterToPhoto(key) {
     scene.add(group);
 
     const offset = ((placed.size % 3) - 1) * 0.55;
-    const entry = { key, group, ring, x: offset, y: -0.65, scale: 0.9, rotY: 0 };
+    const x = customX !== null ? customX : offset;
+    const y = customY !== null ? customY : -0.65;
+    const entry = { key, group, ring, x, y, scale: 0.9, rotY: 0 };
     placed.set(key, entry);
     applyTransform(entry);
     selectedKey = key;
@@ -574,8 +686,59 @@ btnChoosePhoto.addEventListener('click', () => photoInput.click());
 btnChangePhoto.addEventListener('click', () => photoInput.click());
 btnClearPhoto.addEventListener('click', clearPlaced);
 
+// Drag from dock directly onto photo OR simple tap to add!
+let dockDrag = null;
+
 dockCards.forEach((card) => {
-  card.addEventListener('click', () => addCharacterToPhoto(card.dataset.add));
+  card.addEventListener('pointerdown', (e) => {
+    const key = card.dataset.add;
+    const thumb = card.querySelector('img')?.src || '';
+    dockDrag = {
+      key,
+      startX: e.clientX,
+      startY: e.clientY,
+      dragging: false,
+      pointerId: e.pointerId,
+    };
+    card.setPointerCapture(e.pointerId);
+    dragGhostImg.src = thumb;
+    dragGhost.style.left = `${e.clientX}px`;
+    dragGhost.style.top = `${e.clientY}px`;
+  });
+
+  card.addEventListener('pointermove', (e) => {
+    if (!dockDrag || dockDrag.pointerId !== e.pointerId) return;
+    const dx = e.clientX - dockDrag.startX;
+    const dy = e.clientY - dockDrag.startY;
+    // Start dragging onto photo once user pulls upward/outward
+    if (!dockDrag.dragging && (dy < -16 || Math.hypot(dx, dy) > 22)) {
+      dockDrag.dragging = true;
+      dragGhost.classList.remove('hidden');
+    }
+    if (dockDrag.dragging) {
+      e.preventDefault();
+      dragGhost.style.left = `${e.clientX}px`;
+      dragGhost.style.top = `${e.clientY}px`;
+    }
+  });
+
+  const endDockDrag = async (e) => {
+    if (!dockDrag || dockDrag.pointerId !== e.pointerId) return;
+    const { key, dragging } = dockDrag;
+    dockDrag = null;
+    dragGhost.classList.add('hidden');
+
+    if (dragging) {
+      await initThree();
+      const pos = screenToWorld(e.clientX, e.clientY);
+      addCharacterToPhoto(key, pos.x, pos.y);
+    } else {
+      addCharacterToPhoto(key);
+    }
+  };
+
+  card.addEventListener('pointerup', endDockDrag);
+  card.addEventListener('pointercancel', endDockDrag);
 });
 
 photoInput.addEventListener('change', (e) => {
@@ -583,12 +746,17 @@ photoInput.addEventListener('change', (e) => {
   if (!file) return;
   const reader = new FileReader();
   reader.onload = async (ev) => {
+    photoBg.onload = async () => {
+      photoEmpty.classList.add('hidden');
+      photoStage.classList.remove('hidden');
+      setMode('photo');
+      await initThree();
+      requestAnimationFrame(() => {
+        resizeThree();
+        detectPhotoAngle(photoBg);
+      });
+    };
     photoBg.src = ev.target.result;
-    photoEmpty.classList.add('hidden');
-    photoStage.classList.remove('hidden');
-    setMode('photo');
-    await initThree();
-    resizeThree();
   };
   reader.readAsDataURL(file);
   e.target.value = '';
@@ -698,3 +866,4 @@ btnDlOrig.addEventListener('click', () => triggerDownload(origBlob, origDataUrl,
 
 // Initialize default language
 applyLanguage('en');
+updateFrameToggleLabel();
