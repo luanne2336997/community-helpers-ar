@@ -124,11 +124,6 @@ const viewPhoto = document.getElementById('view-photo');
 const arCards = document.querySelectorAll('.pastel-card');
 const arSheet = document.getElementById('ar-sheet');
 const btnCloseAR = document.getElementById('btn-close-ar');
-const btnARFrame = document.getElementById('btn-ar-frame');
-const arLiveFrame = document.getElementById('ar-live-frame');
-const btnARSnap = document.getElementById('btn-ar-snap');
-const btnARAddFrame = document.getElementById('btn-ar-add-frame');
-const arFramePhotoInput = document.getElementById('ar-frame-photo-input');
 const arSheetName = document.getElementById('ar-sheet-name');
 const arViewer = document.getElementById('ar-viewer');
 
@@ -189,7 +184,6 @@ function applyLanguage(lang) {
     btn.classList.toggle('active', btn.dataset.setLang === lang);
   });
   updateFrameToggleLabel();
-  updateARFrameUI();
   updateSelection();
 }
 
@@ -226,57 +220,11 @@ tabAR.addEventListener('click', () => setMode('ar'));
 tabPhoto.addEventListener('click', () => setMode('photo'));
 
 // ==================== AR SHEET ====================
-let arFrameOn = true;
-
-function updateARFrameUI() {
-  const dict = I18N[currentLang] || I18N.en;
-  btnARFrame.textContent = arFrameOn ? dict.frameToggleOn : dict.frameToggleOff;
-  btnARFrame.classList.toggle('active-pill', arFrameOn);
-  arLiveFrame.classList.toggle('off', !arFrameOn);
-}
-
-btnARFrame.addEventListener('click', () => {
-  arFrameOn = !arFrameOn;
-  updateARFrameUI();
-});
-
-// Snap 3D preview from AR sheet (applies frame if AR Frame is ON, and offers both Frame & Original download)
-btnARSnap.addEventListener('click', async () => {
-  try {
-    const dataUrl = arViewer.toDataURL('image/png');
-    const img = new Image();
-    img.onload = () => {
-      buildAndOpenSavePreview(img, img.naturalWidth, img.naturalHeight, arFrameOn ? 'frame' : 'original');
-    };
-    img.src = dataUrl;
-  } catch (err) {
-    console.warn('AR preview snap failed:', err);
-  }
-});
-
-// Wrap any photo taken in Apple AR Quick Look / Android AR with the uploaded frame!
-btnARAddFrame.addEventListener('click', () => arFramePhotoInput.click());
-arFramePhotoInput.addEventListener('change', (e) => {
-  const file = e.target.files?.[0];
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = (ev) => {
-    const img = new Image();
-    img.onload = () => {
-      buildAndOpenSavePreview(img, img.naturalWidth, img.naturalHeight, arFrameOn ? 'frame' : 'original');
-    };
-    img.src = ev.target.result;
-  };
-  reader.readAsDataURL(file);
-  e.target.value = '';
-});
-
 function openARSheet(key) {
   const char = CHARACTERS[key] || CHARACTERS.kapo;
   arSheetName.textContent = currentLang === 'zh' ? char.nameZh : char.nameEn;
   arViewer.setAttribute('src', char.modelUrl);
   arViewer.setAttribute('alt', `${char.nameEn} 3D model`);
-  updateARFrameUI();
   arSheet.classList.remove('hidden');
 }
 
