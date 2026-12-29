@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#fbfaf7" />
+  <title>Community Helpers AR</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Noto+Sans+TC:wght@500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+
+  <script type="module" src="./lib/model-viewer.min.js"></script>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./lib/three/build/three.module.js",
+        "three/addons/": "./lib/three/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- ==================== CLEAN TOP BAR ==================== -->
+  <header class="topbar">
+    <h1 class="brand" data-i18n="appTitle">Community Helpers</h1>
+    <div class="topbar-actions">
+      <button id="btn-lang" class="pill-mini" type="button" aria-label="Switch language">中文</button>
+      <button id="btn-help" class="circle-mini" type="button" aria-label="Instructions">?</button>
+    </div>
+  </header>
+
+  <!-- ==================== 1. AR HOME (2-COLUMN PASTEL GRID) ==================== -->
+  <main id="view-ar" class="view active" aria-label="AR Mode">
+    <div class="ar-scroll">
+      <div class="section-head">
+        <h2 class="section-title" data-i18n="chooseChar">Choose a character</h2>
+        <p class="section-sub" data-i18n="tapToAR">Tap any 3D model to preview &amp; open AR</p>
+      </div>
+
+      <div class="grid-2col" aria-label="3D Characters">
+        <button class="pastel-card card-mint" type="button" data-char="kapo">
+          <img class="card-thumb" src="./thumbs/kapo.png" alt="KaPo 3D preview" />
+          <strong class="card-title">KaPo</strong>
+          <small class="card-sub" data-i18n="subKapo">Student · 嘉寶</small>
+        </button>
+
+        <button class="pastel-card card-sky" type="button" data-char="pakching">
+          <img class="card-thumb" src="./thumbs/pakching.png" alt="PakChing 3D preview" />
+          <strong class="card-title">PakChing</strong>
+          <small class="card-sub" data-i18n="subPakching">Student · 柏澄</small>
+        </button>
+
+        <button class="pastel-card card-lavender" type="button" data-char="police">
+          <img class="card-thumb" src="./thumbs/police.png" alt="Police 3D preview" />
+          <strong class="card-title" data-i18n="namePolice">Police</strong>
+          <small class="card-sub" data-i18n="subPolice">Police Station</small>
+        </button>
+
+        <button class="pastel-card card-blush" type="button" data-char="teacher">
+          <img class="card-thumb" src="./thumbs/teacher.png" alt="Teacher 3D preview" />
+          <strong class="card-title" data-i18n="nameTeacher">Teacher</strong>
+          <small class="card-sub" data-i18n="subTeacher">School</small>
+        </button>
+
+        <button class="pastel-card card-sage" type="button" data-char="postman">
+          <img class="card-thumb" src="./thumbs/postman.png" alt="Postman 3D preview" />
+          <strong class="card-title" data-i18n="namePostman">Postman</strong>
+          <small class="card-sub" data-i18n="subPostman">Post Office</small>
+        </button>
+
+        <button class="pastel-card card-peach" type="button" data-char="doctor">
+          <img class="card-thumb" src="./thumbs/doctor.png" alt="Doctor 3D preview" />
+          <strong class="card-title" data-i18n="nameDoctor">Doctor</strong>
+          <small class="card-sub" data-i18n="subDoctor">Clinic / Hospital</small>
+        </button>
+      </div>
+    </div>
+  </main>
+
+  <!-- ==================== LIVE 3D & AR SHEET ==================== -->
+  <div id="ar-sheet" class="sheet hidden" role="dialog" aria-modal="true" aria-label="3D AR Preview">
+    <div class="sheet-card">
+      <div class="sheet-header">
+        <button id="btn-close-ar" class="pill-mini" type="button" data-i18n="back">← Back</button>
+        <strong id="ar-sheet-name" class="sheet-title">KaPo</strong>
+        <span class="sheet-spacer"></span>
+      </div>
+
+      <div class="ar-viewer-box">
+        <model-viewer
+          id="ar-viewer"
+          src="./models/kapo.glb"
+          alt="3D character"
+          ar
+          ar-modes="quick-look webxr scene-viewer"
+          ar-scale="auto"
+          ar-placement="floor"
+          camera-controls
+          min-camera-orbit="auto 72deg auto"
+          max-camera-orbit="auto 94deg auto"
+          auto-rotate
+          rotation-per-second="20deg"
+          touch-action="pan-y"
+          shadow-intensity="1"
+          shadow-softness="0.85"
+          exposure="1.08"
+        >
+          <button slot="ar-button" id="btn-open-ar" class="btn-open-ar" type="button" data-i18n="openAR">
+            Open AR
+          </button>
+        </model-viewer>
+      </div>
+
+      <p class="sheet-hint" data-i18n="arSheetHint">Swipe left/right to turn · Tap Open AR to place</p>
+    </div>
+  </div>
+
+  <!-- ==================== 2. PHOTO MODE ==================== -->
+  <main id="view-photo" class="view" aria-label="Photo Mode">
+    <!-- Empty state -->
+    <div id="photo-empty" class="photo-empty">
+      <div class="empty-box">
+        <h2 class="empty-title" data-i18n="photoTitle">Add characters to a photo</h2>
+        <p class="section-sub" data-i18n="photoSub">Choose an image from your phone.</p>
+        <button id="btn-choose-photo" class="btn-primary" type="button" data-i18n="choosePhoto">Choose Photo</button>
+      </div>
+    </div>
+
+    <!-- Active photo stage -->
+    <div id="photo-stage" class="photo-stage hidden">
+      <img id="photo-bg" alt="Selected background photo" />
+      <canvas id="three-canvas"></canvas>
+
+      <div id="photo-loader" class="photo-loader hidden">Loading…</div>
+      <p class="stage-hint" data-i18n="photoHint">Drag to move · Pinch to zoom · Slide to turn</p>
+
+      <div class="photo-dock">
+        <!-- Y-Axis Rotation Slider (appears when a character is selected) -->
+        <div id="rotate-bar" class="rotate-bar hidden">
+          <span class="rotate-label" data-i18n="turnLabel">Turn</span>
+          <input id="rot-y-slider" type="range" min="-180" max="180" value="0" aria-label="Turn character (Y rotation)" />
+          <span id="rot-y-val" class="rotate-val">0°</span>
+        </div>
+
+        <div class="dock-strip" aria-label="Add 3D character to photo">
+          <button class="dock-card" type="button" data-add="kapo">
+            <img src="./thumbs/kapo.png" alt="KaPo" />
+            <span>KaPo</span>
+          </button>
+          <button class="dock-card" type="button" data-add="pakching">
+            <img src="./thumbs/pakching.png" alt="PakChing" />
+            <span>PakChing</span>
+          </button>
+          <button class="dock-card" type="button" data-add="police">
+            <img src="./thumbs/police.png" alt="Police" />
+            <span data-i18n="namePolice">Police</span>
+          </button>
+          <button class="dock-card" type="button" data-add="teacher">
+            <img src="./thumbs/teacher.png" alt="Teacher" />
+            <span data-i18n="nameTeacher">Teacher</span>
+          </button>
+          <button class="dock-card" type="button" data-add="postman">
+            <img src="./thumbs/postman.png" alt="Postman" />
+            <span data-i18n="namePostman">Postman</span>
+          </button>
+          <button class="dock-card" type="button" data-add="doctor">
+            <img src="./thumbs/doctor.png" alt="Doctor" />
+            <span data-i18n="nameDoctor">Doctor</span>
+          </button>
+        </div>
+
+        <div class="dock-actions">
+          <button id="btn-change-photo" class="btn-pill" type="button" data-i18n="photoBtn">Photo</button>
+          <button id="btn-clear-photo" class="btn-pill" type="button" data-i18n="clearBtn">Clear</button>
+          <button id="btn-save-photo" class="btn-pill btn-accent" type="button" data-i18n="saveBtn">Save</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- ==================== CLEAN BOTTOM NAV ==================== -->
+  <nav class="bottom-nav" role="tablist" aria-label="App modes">
+    <button id="tab-ar" class="nav-btn active" type="button" role="tab" aria-selected="true" data-i18n="navAR">AR Mode</button>
+    <button id="tab-photo" class="nav-btn" type="button" role="tab" aria-selected="false" data-i18n="navPhoto">Photo Mode</button>
+  </nav>
+
+  <!-- ==================== INSTRUCTION POP-UP BOX ==================== -->
+  <div id="inst-modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="inst-title">
+    <div class="inst-card">
+      <div class="inst-top">
+        <span class="inst-badge" data-i18n="instBadge">Quick Guide</span>
+        <div class="lang-switch" role="group" aria-label="Language">
+          <button class="lang-opt active" type="button" data-set-lang="en">EN</button>
+          <button class="lang-opt" type="button" data-set-lang="zh">中文</button>
+        </div>
+      </div>
+
+      <h2 id="inst-title" class="inst-title" data-i18n="instTitle">Community Helpers AR</h2>
+
+      <ol class="inst-steps">
+        <li data-i18n="instStep1"><strong>AR Mode:</strong> Tap a character, then tap <strong>Open AR</strong> to place it on a real floor or chair.</li>
+        <li data-i18n="instStep2"><strong>Photo Mode:</strong> Upload a photo, tap characters to add, drag to move, pinch to zoom, and slide to turn.</li>
+        <li data-i18n="instStep3"><strong>Save:</strong> Download the <strong>Frame</strong> version or the <strong>Original</strong> photo.</li>
+      </ol>
+
+      <button id="btn-inst-ok" class="btn-primary full" type="button" data-i18n="startBtn">Got it</button>
+      <p class="inst-dismiss" data-i18n="tapOutside">Tap anywhere outside to close</p>
+    </div>
+  </div>
+
+  <!-- ==================== SAVE PREVIEW MODAL (FRAME + ORIGINAL) ==================== -->
+  <div id="preview-modal" class="modal hidden" role="dialog" aria-modal="true" aria-label="Save photo">
+    <div class="preview-card">
+      <div class="preview-head">
+        <div class="version-switch" role="tablist">
+          <button id="ver-frame" class="ver-btn active" type="button" data-i18n="verFrame">Frame</button>
+          <button id="ver-orig" class="ver-btn" type="button" data-i18n="verOriginal">Original</button>
+        </div>
+        <button id="btn-close-preview" class="circle-mini" type="button" aria-label="Close">✕</button>
+      </div>
+
+      <img id="captured-image" alt="Photo preview" />
+
+      <div class="download-stack">
+        <button id="btn-dl-frame" class="btn-pill btn-accent" type="button" data-i18n="dlFrame">Download Frame</button>
+        <button id="btn-dl-orig" class="btn-pill" type="button" data-i18n="dlOriginal">Download Original</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Hidden file input -->
+  <input id="photo-input" type="file" accept="image/*" class="hidden" />
+
+  <!-- Subtle shutter flash -->
+  <div id="flash" class="flash"></div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
