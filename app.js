@@ -17,6 +17,8 @@ const I18N = {
     subDoctor: 'Clinic / Hospital',
     back: '← Back',
     openAR: 'Open AR',
+    arSnapBtn: 'Snap Preview',
+    arFramePhotoBtn: 'Add Frame to AR Photo',
     arSheetHint: 'Swipe left/right to turn · Tap Open AR to place',
     navAR: 'AR Mode',
     navPhoto: 'Photo Mode',
@@ -24,6 +26,9 @@ const I18N = {
     photoSub: 'Choose an image from your phone.',
     choosePhoto: 'Choose Photo',
     photoHint: 'Drag character onto photo · Pinch to zoom',
+    previewBtn: 'Preview',
+    exitPreview: 'Done',
+    deleteBtn: 'Delete',
     frameToggleOn: 'Frame: ON',
     frameToggleOff: 'Frame: OFF',
     turnLabel: 'Turn',
@@ -60,6 +65,8 @@ const I18N = {
     subDoctor: '診所／醫院',
     back: '← 返回',
     openAR: '開啟 AR',
+    arSnapBtn: '拍攝預覽',
+    arFramePhotoBtn: '為 AR 相片加相框',
     arSheetHint: '左右滑動轉動角色 · 點按「開啟 AR」放置到實景',
     navAR: 'AR 模式',
     navPhoto: '相片模式',
@@ -67,6 +74,9 @@ const I18N = {
     photoSub: '從手機選擇一張相片。',
     choosePhoto: '選擇相片',
     photoHint: '拖拉角色到相片上 · 雙指縮放',
+    previewBtn: '預覽',
+    exitPreview: '完成',
+    deleteBtn: '刪除',
     frameToggleOn: '相框：開',
     frameToggleOff: '相框：關',
     turnLabel: '轉動',
@@ -114,6 +124,11 @@ const viewPhoto = document.getElementById('view-photo');
 const arCards = document.querySelectorAll('.pastel-card');
 const arSheet = document.getElementById('ar-sheet');
 const btnCloseAR = document.getElementById('btn-close-ar');
+const btnARFrame = document.getElementById('btn-ar-frame');
+const arLiveFrame = document.getElementById('ar-live-frame');
+const btnARSnap = document.getElementById('btn-ar-snap');
+const btnARAddFrame = document.getElementById('btn-ar-add-frame');
+const arFramePhotoInput = document.getElementById('ar-frame-photo-input');
 const arSheetName = document.getElementById('ar-sheet-name');
 const arViewer = document.getElementById('ar-viewer');
 
@@ -121,6 +136,10 @@ const photoInput = document.getElementById('photo-input');
 const photoEmpty = document.getElementById('photo-empty');
 const photoStage = document.getElementById('photo-stage');
 const photoBg = document.getElementById('photo-bg');
+const photoTopPills = document.getElementById('photo-top-pills');
+const photoDock = document.getElementById('photo-dock');
+const btnCleanPreview = document.getElementById('btn-clean-preview');
+const btnExitClean = document.getElementById('btn-exit-clean');
 const liveFrameOverlay = document.getElementById('live-frame-overlay');
 const btnLiveFrame = document.getElementById('btn-live-frame');
 const angleBadge = document.getElementById('angle-badge');
@@ -128,6 +147,8 @@ const photoLoader = document.getElementById('photo-loader');
 const threeCanvas = document.getElementById('three-canvas');
 
 const rotateBar = document.getElementById('rotate-bar');
+const selectedModelName = document.getElementById('selected-model-name');
+const btnDeleteModel = document.getElementById('btn-delete-model');
 const rotYSlider = document.getElementById('rot-y-slider');
 const rotYVal = document.getElementById('rot-y-val');
 const tiltXSlider = document.getElementById('tilt-x-slider');
@@ -168,6 +189,8 @@ function applyLanguage(lang) {
     btn.classList.toggle('active', btn.dataset.setLang === lang);
   });
   updateFrameToggleLabel();
+  updateARFrameUI();
+  updateSelection();
 }
 
 btnLang.addEventListener('click', () => applyLanguage(currentLang === 'en' ? 'zh' : 'en'));
@@ -203,11 +226,57 @@ tabAR.addEventListener('click', () => setMode('ar'));
 tabPhoto.addEventListener('click', () => setMode('photo'));
 
 // ==================== AR SHEET ====================
+let arFrameOn = true;
+
+function updateARFrameUI() {
+  const dict = I18N[currentLang] || I18N.en;
+  btnARFrame.textContent = arFrameOn ? dict.frameToggleOn : dict.frameToggleOff;
+  btnARFrame.classList.toggle('active-pill', arFrameOn);
+  arLiveFrame.classList.toggle('off', !arFrameOn);
+}
+
+btnARFrame.addEventListener('click', () => {
+  arFrameOn = !arFrameOn;
+  updateARFrameUI();
+});
+
+// Snap 3D preview from AR sheet (applies frame if AR Frame is ON, and offers both Frame & Original download)
+btnARSnap.addEventListener('click', async () => {
+  try {
+    const dataUrl = arViewer.toDataURL('image/png');
+    const img = new Image();
+    img.onload = () => {
+      buildAndOpenSavePreview(img, img.naturalWidth, img.naturalHeight, arFrameOn ? 'frame' : 'original');
+    };
+    img.src = dataUrl;
+  } catch (err) {
+    console.warn('AR preview snap failed:', err);
+  }
+});
+
+// Wrap any photo taken in Apple AR Quick Look / Android AR with the uploaded frame!
+btnARAddFrame.addEventListener('click', () => arFramePhotoInput.click());
+arFramePhotoInput.addEventListener('change', (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    const img = new Image();
+    img.onload = () => {
+      buildAndOpenSavePreview(img, img.naturalWidth, img.naturalHeight, arFrameOn ? 'frame' : 'original');
+    };
+    img.src = ev.target.result;
+  };
+  reader.readAsDataURL(file);
+  e.target.value = '';
+});
+
 function openARSheet(key) {
   const char = CHARACTERS[key] || CHARACTERS.kapo;
   arSheetName.textContent = currentLang === 'zh' ? char.nameZh : char.nameEn;
   arViewer.setAttribute('src', char.modelUrl);
   arViewer.setAttribute('alt', `${char.nameEn} 3D model`);
+  updateARFrameUI();
   arSheet.classList.remove('hidden');
 }
 
@@ -233,10 +302,13 @@ let camera = null;
 let gltfLoader = null;
 let shadowTexture = null;
 const modelCache = new Map();
+// Multi-instance support: Map<instanceId, { id, key, num, group, ring, x, y, scale, rotY, tiltX }>
 const placed = new Map();
-let selectedKey = null;
+let nextInstanceId = 1;
+let selectedId = null;
 let liveFrameOn = true;
-let cameraPitchDeg = 8; // auto-detected from uploaded photo + user adjustable!
+let isCleanPreview = false;
+let cameraPitchDeg = 8; // auto-detected from uploaded photo!
 
 function updateFrameToggleLabel() {
   const dict = I18N[currentLang] || I18N.en;
@@ -250,10 +322,24 @@ btnLiveFrame.addEventListener('click', () => {
   updateFrameToggleLabel();
 });
 
+// Clean control-free preview mode for Photo Mode
+function setCleanPreview(on) {
+  isCleanPreview = on;
+  document.body.classList.toggle('clean-preview', on);
+  photoTopPills.classList.toggle('hidden', on);
+  photoDock.classList.toggle('hidden', on);
+  btnExitClean.classList.toggle('hidden', !on);
+  placed.forEach((entry) => {
+    if (entry.ring) entry.ring.visible = !on && entry.id === selectedId;
+  });
+  requestAnimationFrame(() => resizeThree());
+}
+
+btnCleanPreview.addEventListener('click', () => setCleanPreview(true));
+btnExitClean.addEventListener('click', () => setCleanPreview(false));
+
 function applyCameraPerspective(deg) {
   cameraPitchDeg = Math.max(-15, Math.min(40, deg));
-  tiltXSlider.value = String(Math.round(cameraPitchDeg));
-  tiltXVal.textContent = `${Math.round(cameraPitchDeg)}°`;
   if (!camera) return;
   const rad = (cameraPitchDeg * Math.PI) / 180;
   const dist = 5.2;
@@ -261,8 +347,14 @@ function applyCameraPerspective(deg) {
   camera.lookAt(0, 0.1, 0);
 }
 
+// Individual model Angle (X-axis tilt) slider!
 tiltXSlider.addEventListener('input', () => {
-  applyCameraPerspective(Number(tiltXSlider.value));
+  const entry = selectedId !== null ? placed.get(selectedId) : null;
+  if (!entry) return;
+  const deg = Number(tiltXSlider.value);
+  entry.tiltX = (deg * Math.PI) / 180;
+  tiltXVal.textContent = `${deg}°`;
+  applyTransform(entry);
 });
 
 // Lightweight automatic photo angle & horizon estimator
@@ -451,25 +543,34 @@ function loadModel(char) {
 }
 
 function syncRotateSlider() {
-  const entry = selectedKey ? placed.get(selectedKey) : null;
+  const entry = selectedId !== null ? placed.get(selectedId) : null;
   if (!entry) {
     rotateBar.classList.add('hidden');
     return;
   }
   rotateBar.classList.remove('hidden');
-  let deg = Math.round((entry.rotY * 180) / Math.PI) % 360;
-  if (deg > 180) deg -= 360;
-  if (deg < -180) deg += 360;
-  rotYSlider.value = String(deg);
-  rotYVal.textContent = `${deg}°`;
+  const char = CHARACTERS[entry.key];
+  const baseName = currentLang === 'zh' ? char.nameZh : char.nameEn;
+  selectedModelName.textContent = `${baseName} #${entry.num}`;
+
+  let degY = Math.round((entry.rotY * 180) / Math.PI) % 360;
+  if (degY > 180) degY -= 360;
+  if (degY < -180) degY += 360;
+  rotYSlider.value = String(degY);
+  rotYVal.textContent = `${degY}°`;
+
+  const degX = Math.round((entry.tiltX * 180) / Math.PI);
+  tiltXSlider.value = String(degX);
+  tiltXVal.textContent = `${degX}°`;
 }
 
 function updateSelection() {
+  const activeEntry = selectedId !== null ? placed.get(selectedId) : null;
   placed.forEach((entry) => {
-    if (entry.ring) entry.ring.visible = entry.key === selectedKey;
+    if (entry.ring) entry.ring.visible = !isCleanPreview && entry.id === selectedId;
   });
   dockCards.forEach((c) => {
-    c.classList.toggle('active', c.dataset.add === selectedKey);
+    c.classList.toggle('active', Boolean(activeEntry && c.dataset.add === activeEntry.key));
   });
   syncRotateSlider();
 }
@@ -477,17 +578,30 @@ function updateSelection() {
 function applyTransform(entry) {
   entry.group.position.set(entry.x, entry.y, 0);
   entry.group.scale.setScalar(entry.scale);
-  // Pure Y-axis vertical turnaround rotation!
-  entry.group.rotation.set(0, entry.rotY, 0);
+  // Individual Y-axis turnaround + individual X-axis tilt angle!
+  entry.group.rotation.order = 'YXZ';
+  entry.group.rotation.set(entry.tiltX, entry.rotY, 0);
 }
 
 rotYSlider.addEventListener('input', () => {
-  const entry = selectedKey ? placed.get(selectedKey) : null;
+  const entry = selectedId !== null ? placed.get(selectedId) : null;
   if (!entry) return;
   const deg = Number(rotYSlider.value);
   entry.rotY = (deg * Math.PI) / 180;
   rotYVal.textContent = `${deg}°`;
   applyTransform(entry);
+});
+
+btnDeleteModel.addEventListener('click', () => {
+  if (selectedId === null) return;
+  const entry = placed.get(selectedId);
+  if (entry && scene) {
+    scene.remove(entry.group);
+  }
+  placed.delete(selectedId);
+  const remaining = [...placed.keys()];
+  selectedId = remaining.length > 0 ? remaining[remaining.length - 1] : null;
+  updateSelection();
 });
 
 function screenToWorld(clientX, clientY) {
@@ -509,18 +623,6 @@ async function addCharacterToPhoto(key, customX = null, customY = null) {
   if (!char) return;
   const ok = await initThree();
   if (!ok) return;
-
-  if (placed.has(key)) {
-    const entry = placed.get(key);
-    if (customX !== null && customY !== null) {
-      entry.x = customX;
-      entry.y = customY;
-      applyTransform(entry);
-    }
-    selectedKey = key;
-    updateSelection();
-    return;
-  }
 
   try {
     const model = await loadModel(char);
@@ -545,13 +647,18 @@ async function addCharacterToPhoto(key, customX = null, customY = null) {
     group.add(model);
     scene.add(group);
 
-    const offset = ((placed.size % 3) - 1) * 0.55;
-    const x = customX !== null ? customX : offset;
-    const y = customY !== null ? customY : -0.65;
-    const entry = { key, group, ring, x, y, scale: 0.9, rotY: 0 };
-    placed.set(key, entry);
+    // Count how many of this character exist so we can label #1, #2, etc.
+    let sameCount = 0;
+    placed.forEach((e) => { if (e.key === key) sameCount++; });
+
+    // Always spawn in the exact MIDDLE of the screen unless dragged to a specific point!
+    const id = nextInstanceId++;
+    const x = customX !== null ? customX : 0;
+    const y = customY !== null ? customY : -0.55;
+    const entry = { id, key, num: sameCount + 1, group, ring, x, y, scale: 0.9, rotY: 0, tiltX: 0 };
+    placed.set(id, entry);
     applyTransform(entry);
-    selectedKey = key;
+    selectedId = id;
     updateSelection();
   } catch (err) {
     console.error('Failed to add character:', err);
@@ -562,7 +669,7 @@ function clearPlaced() {
   if (!scene) return;
   placed.forEach((e) => scene.remove(e.group));
   placed.clear();
-  selectedKey = null;
+  selectedId = null;
   updateSelection();
 }
 
@@ -575,7 +682,7 @@ function getWorldPerPx() {
 function pickNearest(clientX, clientY) {
   if (!camera || placed.size === 0) return null;
   const rect = threeCanvas.getBoundingClientRect();
-  let best = null;
+  let bestId = null;
   let bestD = Infinity;
   placed.forEach((entry) => {
     const v = new THREE.Vector3(entry.x, entry.y + 0.9 * entry.scale, 0).project(camera);
@@ -584,10 +691,10 @@ function pickNearest(clientX, clientY) {
     const d = Math.hypot(clientX - sx, clientY - sy);
     if (d < bestD && d < 170 * Math.max(0.7, entry.scale)) {
       bestD = d;
-      best = entry.key;
+      bestId = entry.id;
     }
   });
-  return best;
+  return bestId;
 }
 
 function setupGestures() {
@@ -597,12 +704,16 @@ function setupGestures() {
   let lastMidX = null;
 
   threeCanvas.addEventListener('pointerdown', (e) => {
+    if (isCleanPreview) {
+      setCleanPreview(false);
+      return;
+    }
     threeCanvas.setPointerCapture(e.pointerId);
     ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (ptrs.size === 1) {
       const hit = pickNearest(e.clientX, e.clientY);
-      if (hit) {
-        selectedKey = hit;
+      if (hit !== null) {
+        selectedId = hit;
         updateSelection();
       }
       lastSingle = { x: e.clientX, y: e.clientY };
@@ -614,16 +725,15 @@ function setupGestures() {
   });
 
   threeCanvas.addEventListener('pointermove', (e) => {
-    if (!ptrs.has(e.pointerId)) return;
+    if (isCleanPreview || !ptrs.has(e.pointerId)) return;
     ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    const entry = selectedKey ? placed.get(selectedKey) : null;
+    const entry = selectedId !== null ? placed.get(selectedId) : null;
     if (!entry) return;
 
     if (ptrs.size === 1 && lastSingle) {
       const dx = e.clientX - lastSingle.x;
       const dy = e.clientY - lastSingle.y;
       if (e.buttons === 2 || e.shiftKey) {
-        // Right-drag / Shift+drag turns cleanly around Y-axis
         entry.rotY += dx * 0.018;
         syncRotateSlider();
       } else {
@@ -640,7 +750,6 @@ function setupGestures() {
       if (lastDist && lastDist > 10) {
         entry.scale = Math.max(0.3, Math.min(3.0, entry.scale * (d / lastDist)));
       }
-      // 2-finger horizontal slide turns cleanly around Y-axis!
       if (lastMidX !== null) {
         entry.rotY += (midX - lastMidX) * 0.015;
         syncRotateSlider();
@@ -671,8 +780,8 @@ function setupGestures() {
   threeCanvas.addEventListener(
     'wheel',
     (e) => {
-      const entry = selectedKey ? placed.get(selectedKey) : null;
-      if (!entry) return;
+      const entry = selectedId !== null ? placed.get(selectedId) : null;
+      if (!entry || isCleanPreview) return;
       e.preventDefault();
       entry.scale = Math.max(0.3, Math.min(3.0, entry.scale * (e.deltaY < 0 ? 1.08 : 0.92)));
       applyTransform(entry);
@@ -786,6 +895,38 @@ function setPreviewVersion(ver) {
 verFrameBtn.addEventListener('click', () => setPreviewVersion('frame'));
 verOrigBtn.addEventListener('click', () => setPreviewVersion('original'));
 
+function buildAndOpenSavePreview(srcEl, srcW, srcH, defaultVer = 'frame') {
+  // 1. Original canvas
+  const origCanvas = document.createElement('canvas');
+  origCanvas.width = srcW;
+  origCanvas.height = srcH;
+  const octx = origCanvas.getContext('2d');
+  octx.drawImage(srcEl, 0, 0, srcW, srcH);
+
+  // 2. Frame canvas (1080x1920 with pink plaid KaPo & PakChing frame!)
+  const fCanvas = document.createElement('canvas');
+  fCanvas.width = 1080;
+  fCanvas.height = 1920;
+  const fctx = fCanvas.getContext('2d');
+  fctx.fillStyle = '#ffffff';
+  fctx.fillRect(0, 0, 1080, 1920);
+  drawCover(fctx, origCanvas, origCanvas.width, origCanvas.height, 108, 192, 864, 1536);
+  if (frameImg.complete && frameImg.naturalWidth > 0) {
+    fctx.drawImage(frameImg, 0, 0, 1080, 1920);
+  }
+
+  flashEl.classList.add('show');
+  setTimeout(() => flashEl.classList.remove('show'), 150);
+
+  origDataUrl = origCanvas.toDataURL('image/png');
+  frameDataUrl = fCanvas.toDataURL('image/png');
+  origCanvas.toBlob((b) => { origBlob = b; }, 'image/png');
+  fCanvas.toBlob((b) => { frameBlob = b; }, 'image/png');
+
+  setPreviewVersion(defaultVer);
+  previewModal.classList.remove('hidden');
+}
+
 btnSavePhoto.addEventListener('click', async () => {
   const ok = await initThree();
   if (!ok) return;
@@ -797,41 +938,17 @@ btnSavePhoto.addEventListener('click', async () => {
   const vh = threeCanvas.clientHeight || window.innerHeight;
   const scale = Math.min(2, window.devicePixelRatio || 1.5);
 
-  // 1. Original Version (photo + 3D characters)
-  const origCanvas = document.createElement('canvas');
-  origCanvas.width = Math.round(vw * scale);
-  origCanvas.height = Math.round(vh * scale);
-  const octx = origCanvas.getContext('2d');
+  const rawCanvas = document.createElement('canvas');
+  rawCanvas.width = Math.round(vw * scale);
+  rawCanvas.height = Math.round(vh * scale);
+  const rctx = rawCanvas.getContext('2d');
   if (photoBg.naturalWidth > 0) {
-    drawCover(octx, photoBg, photoBg.naturalWidth, photoBg.naturalHeight, 0, 0, origCanvas.width, origCanvas.height);
+    drawCover(rctx, photoBg, photoBg.naturalWidth, photoBg.naturalHeight, 0, 0, rawCanvas.width, rawCanvas.height);
   }
-  octx.drawImage(threeCanvas, 0, 0, origCanvas.width, origCanvas.height);
-
-  // 2. Frame Version (1080x1920 with uploaded KaPo & PakChing plaid frame!)
-  const fCanvas = document.createElement('canvas');
-  fCanvas.width = 1080;
-  fCanvas.height = 1920;
-  const fctx = fCanvas.getContext('2d');
-  fctx.fillStyle = '#ffffff';
-  fctx.fillRect(0, 0, 1080, 1920);
-  // Place original composite inside the frame's exact transparent cutout (108, 192, 864x1536)
-  drawCover(fctx, origCanvas, origCanvas.width, origCanvas.height, 108, 192, 864, 1536);
-  if (frameImg.complete && frameImg.naturalWidth > 0) {
-    fctx.drawImage(frameImg, 0, 0, 1080, 1920);
-  }
+  rctx.drawImage(threeCanvas, 0, 0, rawCanvas.width, rawCanvas.height);
 
   updateSelection();
-
-  flashEl.classList.add('show');
-  setTimeout(() => flashEl.classList.remove('show'), 150);
-
-  origDataUrl = origCanvas.toDataURL('image/png');
-  frameDataUrl = fCanvas.toDataURL('image/png');
-  origCanvas.toBlob((b) => { origBlob = b; }, 'image/png');
-  fCanvas.toBlob((b) => { frameBlob = b; }, 'image/png');
-
-  setPreviewVersion('frame');
-  previewModal.classList.remove('hidden');
+  buildAndOpenSavePreview(rawCanvas, rawCanvas.width, rawCanvas.height, liveFrameOn ? 'frame' : 'original');
 });
 
 btnClosePreview.addEventListener('click', () => previewModal.classList.add('hidden'));

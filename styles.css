@@ -77,6 +77,12 @@ body {
   box-shadow: var(--shadow-sm);
 }
 
+.pill-mini.active-pill {
+  background: var(--teal);
+  color: #fff;
+  border-color: var(--teal);
+}
+
 .circle-mini {
   width: 34px;
   height: 34px;
@@ -268,6 +274,17 @@ body {
   text-align: center;
 }
 
+.ar-sheet-actions {
+  display: grid;
+  grid-template-columns: 1fr 1.25fr;
+  gap: 8px;
+}
+
+.ar-sheet-actions .btn-pill {
+  font-size: 13px;
+  padding: 10px 10px;
+}
+
 /* ==================== BOTTOM NAV ==================== */
 .bottom-nav {
   position: fixed;
@@ -412,6 +429,69 @@ body {
 
 .photo-top-pills > * {
   pointer-events: auto;
+}
+
+.top-pill-btns {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.exit-clean-btn {
+  position: fixed;
+  top: max(14px, env(safe-area-inset-top));
+  right: 14px;
+  z-index: 45;
+  border: none;
+  border-radius: 999px;
+  padding: 8px 16px;
+  background: rgba(24, 26, 28, 0.58);
+  backdrop-filter: blur(8px);
+  color: #fff;
+  font-family: var(--font);
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+body.clean-preview .topbar,
+body.clean-preview .bottom-nav {
+  display: none !important;
+}
+
+body.clean-preview #view-photo {
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+.selected-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 2px;
+  border-bottom: 1px solid rgba(31, 35, 40, 0.08);
+}
+
+.selected-name {
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.btn-delete-mini {
+  border: none;
+  border-radius: 999px;
+  padding: 4px 11px;
+  background: #ffe4e0;
+  color: #b82d1f;
+  font-family: var(--font);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-delete-mini:active {
+  transform: scale(0.95);
 }
 
 .stage-hint {

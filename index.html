@@ -86,7 +86,7 @@
       <div class="sheet-header">
         <button id="btn-close-ar" class="pill-mini" type="button" data-i18n="back">← Back</button>
         <strong id="ar-sheet-name" class="sheet-title">KaPo</strong>
-        <span class="sheet-spacer"></span>
+        <button id="btn-ar-frame" class="pill-mini active-pill" type="button" data-i18n="frameToggleOn">Frame: ON</button>
       </div>
 
       <div class="ar-viewer-box">
@@ -108,10 +108,16 @@
           shadow-softness="0.85"
           exposure="1.08"
         >
+          <img id="ar-live-frame" class="live-frame-overlay" src="./frame.png" alt="" />
           <button slot="ar-button" id="btn-open-ar" class="btn-open-ar" type="button" data-i18n="openAR">
             Open AR
           </button>
         </model-viewer>
+      </div>
+
+      <div class="ar-sheet-actions">
+        <button id="btn-ar-snap" class="btn-pill btn-accent" type="button" data-i18n="arSnapBtn">Snap Preview</button>
+        <button id="btn-ar-add-frame" class="btn-pill" type="button" data-i18n="arFramePhotoBtn">Add Frame to AR Photo</button>
       </div>
 
       <p class="sheet-hint" data-i18n="arSheetHint">Swipe left/right to turn · Tap Open AR to place</p>
@@ -137,23 +143,33 @@
       <img id="live-frame-overlay" class="live-frame-overlay" src="./frame.png" alt="" />
 
       <div id="photo-loader" class="photo-loader hidden">Loading…</div>
-      <div class="photo-top-pills">
+      <div id="photo-top-pills" class="photo-top-pills">
         <p id="angle-badge" class="stage-hint" data-i18n="photoHint">Drag character onto photo · Pinch to zoom</p>
-        <button id="btn-live-frame" class="frame-toggle-btn active" type="button" data-i18n="frameToggle">Frame: ON</button>
+        <div class="top-pill-btns">
+          <button id="btn-clean-preview" class="frame-toggle-btn" type="button" data-i18n="previewBtn">Preview</button>
+          <button id="btn-live-frame" class="frame-toggle-btn active" type="button" data-i18n="frameToggleOn">Frame: ON</button>
+        </div>
       </div>
 
-      <div class="photo-dock">
-        <!-- Y-Axis Turn + Photo Perspective Angle sliders (when a character is selected) -->
+      <!-- Subtle tap-to-exit button shown ONLY in clean preview mode -->
+      <button id="btn-exit-clean" class="exit-clean-btn hidden" type="button" data-i18n="exitPreview">Done</button>
+
+      <div id="photo-dock" class="photo-dock">
+        <!-- Individual Selected Model Controls: Name, Delete, Turn (Y), Angle (X) -->
         <div id="rotate-bar" class="rotate-bar hidden">
+          <div class="selected-row">
+            <strong id="selected-model-name" class="selected-name">KaPo</strong>
+            <button id="btn-delete-model" class="btn-delete-mini" type="button" data-i18n="deleteBtn">Delete</button>
+          </div>
           <div class="slider-row">
             <span class="rotate-label" data-i18n="turnLabel">Turn</span>
-            <input id="rot-y-slider" type="range" min="-180" max="180" value="0" aria-label="Turn character (Y rotation)" />
+            <input id="rot-y-slider" type="range" min="-180" max="180" value="0" aria-label="Turn selected character (Y rotation)" />
             <span id="rot-y-val" class="rotate-val">0°</span>
           </div>
           <div class="slider-row">
             <span class="rotate-label" data-i18n="tiltLabel">Angle</span>
-            <input id="tilt-x-slider" type="range" min="-15" max="40" value="8" aria-label="Match photo angle" />
-            <span id="tilt-x-val" class="rotate-val">8°</span>
+            <input id="tilt-x-slider" type="range" min="-35" max="35" value="0" aria-label="Tilt selected character angle" />
+            <span id="tilt-x-val" class="rotate-val">0°</span>
           </div>
         </div>
 
@@ -248,8 +264,9 @@
     </div>
   </div>
 
-  <!-- Hidden file input -->
+  <!-- Hidden file inputs -->
   <input id="photo-input" type="file" accept="image/*" class="hidden" />
+  <input id="ar-frame-photo-input" type="file" accept="image/*" class="hidden" />
 
   <!-- Subtle shutter flash -->
   <div id="flash" class="flash"></div>
